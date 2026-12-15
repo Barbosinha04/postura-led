@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Arquivos do MediaPipe copiados pelo postinstall (código de terceiros, gerado)
+    "public/mediapipe/**",
+    // Versão antiga (HTML/JS puro), mantida só como referência
+    "legado/**",
   ]),
 ]);
 

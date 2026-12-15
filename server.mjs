@@ -42,19 +42,26 @@ function nomeDoHost(cabecalho) {
   return h.replace(/:\d+$/, "");
 }
 
+/**
+ * IP real do cliente. Precisa ser lido ANTES de descartar os cabeçalhos de IP.
+ * Com TRUST_PROXY=true vale o ÚLTIMO item do X-Forwarded-For: é o que o proxy confiável
+ * acrescentou. Os anteriores vêm do próprio cliente e podem ser forjados.
+ */
 function ipDoCliente(req) {
   if (CFG.confiarProxy) {
     const xff = req.headers["x-forwarded-for"];
-    if (typeof xff === "string" && xff) return normalizarIp(xff.split(",")[0].trim());
+    const ultimo = (Array.isArray(xff) ? xff.join(",") : xff || "").split(",").map(s => s.trim()).filter(Boolean).pop();
+    if (ultimo) return normalizarIp(ultimo);
   }
   return normalizarIp(req.socket.remoteAddress);
 }
 
-/** Normaliza o caminho para a checagem de admin (decodifica, junta barras, minúsculas). */
+/** Normaliza o caminho para a checagem de admin (decodifica, junta barras, resolve "." e "..", minúsculas). */
 function caminhoNormalizado(url) {
-  let p = (url || "/").split("?")[0];
+  let p = (url || "/").split(/[?#]/)[0];
   for (let i = 0; i < 3; i++) { try { const d = decodeURIComponent(p); if (d === p) break; p = d; } catch { break; } }
-  return p.replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/\/\.(?=\/|$)/g, "").toLowerCase();
+  // "/x/../admin" chega ao Next como "/admin": resolve os segmentos como ele faria.
+  return path.posix.normalize("/" + p.replace(/\\/g, "/")).replace(/\/{2,}/g, "/").toLowerCase();
 }
 const rotaDeAdmin = (p) => /^\/(api\/)?admin(\/|$)/.test(p);
 
@@ -72,7 +79,7 @@ function cabecalhosDeSeguranca(res) {
   res.setHeader("Origin-Agent-Cluster", "?1");
   res.setHeader("X-DNS-Prefetch-Control", "off");
   res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
-  res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()");
+  res.setHeader("Permissions-Policy", "camera=(self), picture-in-picture=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), display-capture=()");
   if (CFG.https) res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
 }
 
@@ -82,8 +89,8 @@ function filtrar(req) {
   if (!CFG.hostsPermitidos.has(host)) return [421, "Host não permitido."];
   if (!METODOS.has(req.method)) return [405, "Método não permitido."];
 
+  const ip = ipDoCliente(req); // antes de descartar: com TRUST_PROXY o IP vem do X-Forwarded-For
   for (const nome of Object.keys(req.headers)) if (DESCARTAR.test(nome)) delete req.headers[nome];
-  const ip = ipDoCliente(req);
   req.headers[CABECALHO_IP] = ip;
 
   const caminho = caminhoNormalizado(req.url);
@@ -94,7 +101,8 @@ function filtrar(req) {
 
   const tamanho = Number(req.headers["content-length"] || 0);
   if (tamanho > CORPO_MAX) return [413, "Requisição grande demais."];
-  if (req.method === "POST" && caminho.startsWith("/api/") && !req.headers["content-length"]) return [411, "Content-Length obrigatório."];
+  // Sem Content-Length (corpo "chunked") o limite acima não valeria: exigido em todo POST.
+  if (req.method === "POST" && !req.headers["content-length"]) return [411, "Content-Length obrigatório."];
   return null;
 }
 

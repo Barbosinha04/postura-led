@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
+  // Sem o indicador "N" / "Issues" do Next no canto da tela em desenvolvimento
+  // (erros de compilação e de execução continuam aparecendo se acontecerem).
+  devIndicators: false,
   // Sem otimizador de imagens: elimina a rota /_next/image (superfície de SSRF/DoS)
   images: { unoptimized: true },
   // node:sqlite e o argon2 nativo ficam fora do bundle

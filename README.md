@@ -36,8 +36,9 @@ Tudo roda no seu navegador: **nenhuma imagem sai do seu computador.**
 |---|---|
 | 🎥 **Câmera + IA no navegador** | O MediaPipe Pose roda localmente (GPU, com fallback para CPU) e lê 33 pontos do corpo ~30× por segundo |
 | 💡 **Fitas de LED no corpo** | Coluna, pescoço, ombros, braços, quadril e um halo na cabeça, com LEDs que pulsam em onda e silhueta brilhante |
-| 📏 **6 verificações** | Coluna, pescoço (cabeça projetada), ombros nivelados, cabeça reta, cabeça centralizada e distância da tela |
-| 🎯 **Calibração pessoal** | Sente-se reto, clique em *Calibrar* e tudo passa a ser comparado com a *sua* postura ideal |
+| 📏 **8 verificações** | Coluna, peito aberto (ombros curvados), pescoço alongado, cabeça sobre os ombros (profundidade 3D), ombros nivelados, cabeça reta, cabeça centralizada e distância da tela |
+| 🪟 **Mini player flutuante** | Um quadradinho sempre por cima das outras janelas (como o do YouTube) que continua monitorando e avisando — com voz — enquanto você usa outros apps |
+| 🎯 **Foto de referência por sessão** | Ao ligar a câmera o app faz um teste: confere peito, cabeça e coluna, mostra em amarelo o que está errado e só tira a foto de referência quando a postura chega a 100% |
 | 🔔 **Alerta gentil** | Mais de 5 s fora de postura → aviso na tela + bipe (no máximo a cada 8 s) |
 | 📊 **Nota de 0 a 100** | Anel colorido, % do tempo em boa postura e tempo monitorado |
 
@@ -78,7 +79,7 @@ Para desenvolvimento: `npm run dev`.
 ### Primeiro uso
 1. Abra `http://localhost:8123` e clique em **Criar conta**.
 2. No app, clique em **Ligar câmera** e permita o acesso.
-3. Sente-se reto e clique em **Calibrar** (fique parado ~3 s).
+3. No teste, fique de peito erguido, cabeça erguida e coluna reta; corrija o que aparecer em amarelo até chegar a 100% e segure ~2 s — a foto de referência é tirada sozinha, a cada sessão.
 4. Curve-se e veja os LEDs ficarem amarelos. 🟡
 
 ### Conta de administrador
@@ -95,6 +96,7 @@ O `npm run setup` gera o `.env` (nunca versionado). Principais variáveis — mo
 | `HOST` / `PORT` | `127.0.0.1` = só este computador · `0.0.0.0` = rede local |
 | `ALLOWED_HOSTS` | Nomes aceitos no cabeçalho `Host` (anti DNS rebinding) |
 | `ADMIN_IPS` | IPs autorizados para administradores (descubra o seu com `ipconfig`) |
+| `TRUST_PROXY` | `true` só se o site estiver atrás de um proxy reverso seu (nginx, Caddy…): o IP passa a vir do último item do `X-Forwarded-For` |
 | `ADMIN_SETUP_TOKEN` | Código exigido para criar conta admin |
 | `COOKIE_SECURE` | `true` ao servir por HTTPS (cookies `Secure` + HSTS) |
 | `DATA_ENC_KEY`, `BLIND_INDEX_KEY`, `PASSWORD_PEPPER` | Chaves de criptografia — **faça backup**: sem elas os dados não podem ser lidos |

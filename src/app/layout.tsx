@@ -17,8 +17,10 @@ export const viewport: Viewport = { themeColor: "#05070a", colorScheme: "dark" }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${unbounded.variable} ${inter.variable} ${jetbrains.variable}`}>
-      <body className="grao">{children}</body>
+    // suppressHydrationWarning: extensões do navegador (ex.: ColorZilla → cz-shortcut-listen) injetam
+    // atributos em <html>/<body> antes do React carregar. Vale só para os atributos destes dois elementos.
+    <html lang="pt-BR" className={`${unbounded.variable} ${inter.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+      <body className="grao" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

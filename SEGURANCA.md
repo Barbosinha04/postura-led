@@ -1,14 +1,31 @@
 # Relatório de pentest — Postura LED
 
-Data: 14/12/2026 · Ferramenta: bateria própria `scripts/pentest.mjs` (OWASP Top 10 / ASVS), 64 verificações
-em duas instâncias do mesmo banco: **A** = IP autorizado (o notebook) e **B** = simula um atacante em outro IP.
+Data: 15/12/2026 (revisão) · Ferramenta: bateria própria `scripts/pentest.mjs` (OWASP Top 10 / ASVS), 67 verificações
+em três instâncias do mesmo banco: **A** = IP autorizado (o notebook), **B** = simula um atacante em outro IP e
+**C** = atrás de um proxy (`TRUST_PROXY=true`).
 
 ## Resultado
 
 | Versão | Passaram | Falhas | Avisos |
 |---|---|---|---|
 | v1 (servidor Node simples, versão anterior) | 49 | **5** | 5 |
-| **v2 (Next.js 16, atual)** | **62** | **0** | 2 |
+| v2 (Next.js 16) — rodada com os testes novos | 61 | **1** (C14, crítica) | 2 |
+| **v2.1 (atual)** | **65** | **0** | 2 |
+
+## Revisão de 15/12/2026
+
+| ID | Sev. | Problema encontrado | Correção |
+|---|---|---|---|
+| C14 | **Crítica** | Com `TRUST_PROXY=true`, o `server.mjs` apagava o `X-Forwarded-For` **antes** de lê-lo: todo visitante ficava com o IP do proxy (em geral `127.0.0.1`, que está em `ADMIN_IPS`) e passava no portão de IP do admin. Além disso usava o **primeiro** item do cabeçalho, que o cliente pode forjar | O IP é lido antes de descartar os cabeçalhos e vem do **último** item (o que o proxy acrescentou). Confirmado antes (307) e depois (403) |
+| C9b | Média | O portão de borda não resolvia `..` (`/x/../admin`); o Next barrava, mas a 1ª camada era contornável | Caminho normalizado com `path.posix.normalize`, igual ao roteamento |
+| D5 | Baixa | POST "chunked" (sem `Content-Length`) fora de `/api/` escapava do limite de 16 KB | `Content-Length` exigido em todo POST |
+| — | Baixa | `Permissions-Policy` com `interest-cohort` (FLoC, removido do Chrome) gerava erro no console | Removido (assim como `browsing-topics`, também descontinuado); adicionados `picture-in-picture=(self)` (mini player), `serial`, `hid`, `bluetooth`, `display-capture` bloqueados |
+| — | Info | Em dev, a CSP listava nonce **e** `'unsafe-inline'` em `style-src` (o nonce anula o outro) e bloqueava os estilos das ferramentas do Next | Só em dev: `style-src 'self' 'unsafe-inline'`. Produção continua só com nonce |
+
+Código novo do lado do navegador revisado: o mini player (Document Picture-in-Picture) monta a janela só com
+`textContent`/CSSOM (sem `innerHTML` nem `<style>`, respeitando a CSP herdada); o relógio de segundo plano é um
+Web Worker `blob:` já permitido por `worker-src`; a foto de referência fica só na memória da aba (nunca é salva
+nem enviada); o filtro de console silencia só padrões fixos de avisos de terceiros. `npm audit`: 0 vulnerabilidades.
 
 ## Vulnerabilidades encontradas na v1 e como foram corrigidas
 
@@ -54,7 +71,9 @@ npm run build
 $env:DB_PATH="data/pentest.db"; $env:LOGIN_MAX_POR_IP="100000"; $env:CADASTRO_MAX_POR_IP="100000"
 $env:PORT="8141"; Start-Process node "server.mjs --producao"
 $env:PORT="8142"; $env:ADMIN_IPS="192.168.0.100"; Start-Process node "server.mjs --producao"
-node scripts/pentest.mjs --a http://127.0.0.1:8141 --b http://127.0.0.1:8142 --db data/pentest.db --app /app --codigo-admin <ADMIN_SETUP_TOKEN>
+$env:PORT="8143"; $env:ADMIN_IPS="127.0.0.1"; $env:TRUST_PROXY="true"; Start-Process node "server.mjs --producao"
+node scripts/pentest.mjs --a http://127.0.0.1:8141 --b http://127.0.0.1:8142 --c http://127.0.0.1:8143 --db data/pentest.db --app /app --codigo-admin <ADMIN_SETUP_TOKEN>
+# No Git Bash, prefixe com MSYS_NO_PATHCONV=1 (senão "/app" vira "C:/Program Files/Git/app").
 # fase de limites: reinicie sem LOGIN_MAX_POR_IP/CADASTRO_MAX_POR_IP e rode com --fase limites
 ```
 Depois apague `data/pentest.db*`.

@@ -21,7 +21,7 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
   const motor = useRef<MotorPostura | null>(null);
   const router = useRouter();
   const [e, setE] = useState<EstadoPostura | null>(null);
-  const prefs = e?.prefs ?? { som: true, silhueta: true };
+  const prefs = e?.prefs ?? { som: true, silhueta: true, voz: true };
 
   useEffect(() => {
     const m = new MotorPostura(video.current!, canvas.current!, setE);
@@ -31,7 +31,7 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
     return () => { window.removeEventListener("keydown", esc); m.destruir(); };
   }, []);
 
-  const mudarPref = (k: "som" | "silhueta") => motor.current?.alternarPref(k);
+  const mudarPref = (k: "som" | "silhueta" | "voz") => motor.current?.alternarPref(k);
 
   async function sair() {
     await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" }).catch(() => {});
@@ -51,6 +51,7 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
   if (e?.erro) mensagem = { texto: e.erro, erro: true };
   else if (ligada && e?.modelo === "carregando") mensagem = { texto: "Carregando o modelo de pose…" };
   else if (ligada && e?.modelo === "pronto" && !e.pessoa) mensagem = { texto: "Ninguém na câmera — sente-se de frente, com cabeça e ombros visíveis" };
+  else if (ligada && e?.modelo === "pronto" && !e.calibrado && !e.calibracao) mensagem = { texto: "Sem foto de referência — clique em Tirar foto de referência para começar" };
 
   return (
     <div className="min-h-[100dvh]">
@@ -85,15 +86,40 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
             </AnimatePresence>
 
             <AnimatePresence>
-              {e?.calibracao && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/45 p-6 text-center">
-                  <motion.div key={e.calibracao.numero} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                    className="font-display text-7xl font-black text-led neon-texto md:text-8xl">{e.calibracao.numero}</motion.div>
-                  <div className="text-base md:text-lg">{e.calibracao.texto}</div>
-                  <div className="h-2 w-[min(320px,70%)] overflow-hidden rounded-full bg-white/10">
+              {(e?.calibracao?.fase === "checagem" || e?.calibracao?.fase === "coleta") && (
+                <motion.div key="checagem" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
+                  className="absolute bottom-3 left-3 top-3 flex w-[min(320px,calc(100%-24px))] flex-col gap-3 overflow-y-auto rounded-2xl border border-linha bg-black/75 p-4 backdrop-blur">
+                  <div className="etiqueta">Teste antes da foto</div>
+                  <div className="flex items-baseline gap-3">
+                    <span className={`font-display text-5xl font-black ${e.calibracao.numero === "100%" ? "text-led neon-texto" : "text-amb"}`}>{e.calibracao.numero}</span>
+                    <span className="text-[12.5px] text-suave">{e.calibracao.fase === "coleta" ? "tirando a foto" : "precisa chegar a 100%"}</span>
+                  </div>
+                  <div className="text-[13.5px] leading-snug">{e.calibracao.texto}</div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
                     <div className="h-full rounded-full bg-led shadow-[0_0_12px_var(--color-led)] transition-[width] duration-100" style={{ width: `${e.calibracao.progresso * 100}%` }} />
                   </div>
-                  <div className="etiqueta">Esc para cancelar</div>
+                  <ul className="flex flex-col gap-1.5">
+                    {e.calibracao.itens.map(i => (
+                      <li key={i.id} className={`rounded-xl px-3 py-2 text-[13px] ${i.ok ? "bg-white/[0.03]" : "border border-amb/50 bg-amb/10"}`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${i.ok ? "bg-led shadow-[0_0_10px_var(--color-led)]" : "bg-amb shadow-[0_0_10px_var(--color-amb)]"}`} />
+                          <span className="flex-1">{i.nome}</span>
+                          <span className="font-mono text-[11.5px] text-suave">{i.valor}</span>
+                        </div>
+                        {!i.ok && <div className="mt-1 pl-[18px] font-semibold text-amb">→ {i.dica}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="etiqueta mt-auto">Esc para cancelar</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {(e?.calibracao?.fase === "ok" || e?.calibracao?.fase === "erro") && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/45 p-6 text-center">
+                  <div className={`font-display text-7xl font-black md:text-8xl ${e.calibracao.fase === "erro" ? "text-amb" : "text-led neon-texto"}`}>{e.calibracao.numero}</div>
+                  <div className="max-w-xl text-base md:text-lg">{e.calibracao.texto}</div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -117,7 +143,8 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
           <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[12px] text-suave">
             <span>modelo: <b className="font-semibold text-texto">{e?.modelo === "pronto" ? `pronto (${e.delegate})` : e?.modelo ?? "carregando"}</b></span>
             <span>fps: <b className="font-semibold text-texto">{ligada ? e?.fps : "–"}</b></span>
-            <span>calibração: <b className="font-semibold text-texto">{e?.calibrado ? "personalizada" : "padrão"}</b></span>
+            <span>referência: <b className="font-semibold text-texto">{e?.calibrado ? "ok" : "pendente"}</b></span>
+            <span>mini player: <b className="font-semibold text-texto">{e?.pip ? "aberto" : e?.suportaPip === false ? "não suportado" : "fechado"}</b></span>
           </div>
         </section>
 
@@ -136,7 +163,7 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
               </div>
               <div>
                 <div className={`font-display text-lg font-bold ${!pessoa ? "text-suave" : e!.bom ? "text-led neon-texto" : "text-amb"}`}>
-                  {!ligada ? "Aguardando" : !pessoa ? "Ninguém na câmera" : e!.bom ? "Postura correta" : "Fora de postura"}
+                  {!ligada ? "Aguardando" : !e?.pessoa ? "Ninguém na câmera" : !e.calibrado ? "Aguardando referência" : e.bom ? "Postura correta" : "Fora de postura"}
                 </div>
                 <div className="mt-2 text-[13px] text-suave">Boa postura: <b className="text-texto">{e?.sessaoPct != null ? `${e.sessaoPct}%` : "–"}</b></div>
                 <div className="text-[13px] text-suave">Tempo monitorado: <b className="font-mono text-texto">{fmtTempo(e?.tempoMs ?? 0)}</b></div>
@@ -165,16 +192,27 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
               <button className="btn-led col-span-2 !rounded-xl" onClick={() => motor.current?.ligarCamera()} disabled={ligada || e?.camera === "ligando"}>
                 {ligada ? "Câmera ligada" : e?.camera === "ligando" ? "Ligando…" : "Ligar câmera"}
               </button>
-              <button className="btn-fantasma col-span-2 !rounded-xl" onClick={() => motor.current?.iniciarCalibracao()} disabled={!ligada || e?.modelo !== "pronto" || !!e?.calibracao}>Calibrar</button>
+              <button className="btn-fantasma col-span-2 !rounded-xl" onClick={() => motor.current?.iniciarCalibracao()} disabled={!ligada || e?.modelo !== "pronto" || !!e?.calibracao}>{e?.calibrado ? "Tirar nova foto de referência" : "Tirar foto de referência"}</button>
+              <button className={`${e?.pip ? "btn-fantasma" : "btn-led"} col-span-2 !rounded-xl`} disabled={!ligada || !e?.suportaPip}
+                onClick={() => (e?.pip ? motor.current?.fecharPip() : motor.current?.abrirPip())}
+                title={e?.suportaPip ? "Abre um quadradinho sempre por cima das outras janelas" : "Seu navegador não suporta janela flutuante — use o Chrome ou o Edge"}>
+                {e?.pip ? "Fechar mini player" : "⧉ Abrir mini player flutuante"}
+              </button>
+              <button className="btn-fantasma col-span-2 !rounded-xl !px-3" aria-pressed={prefs.voz} onClick={() => mudarPref("voz")}>{prefs.voz ? "🗣 Voz avisando: on" : "🤐 Voz avisando: off"}</button>
               <button className="btn-fantasma !rounded-xl !px-3" aria-pressed={prefs.som} onClick={() => mudarPref("som")}>{prefs.som ? "🔊 Som: on" : "🔇 Som: off"}</button>
               <button className="btn-fantasma !rounded-xl !px-3" aria-pressed={prefs.silhueta} onClick={() => mudarPref("silhueta")}>{prefs.silhueta ? "✦ Silhueta: on" : "✧ Silhueta: off"}</button>
-              <button className="btn-fantasma col-span-2 !rounded-xl text-[#ffb3c0]" disabled={!e?.calibrado}
-                onClick={() => { if (confirm("Apagar a calibração salva e voltar aos valores padrão?")) motor.current?.apagarCalibracao(); }}>Apagar calibração</button>
             </div>
+            {e?.calibrado?.foto && (
+              <figure className="mt-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- data URL local, gerada no navegador */}
+                <img src={e.calibrado.foto} alt="Foto de referência da postura correta" className="w-full rounded-xl border border-linha" />
+                <figcaption className="mt-1.5 text-[12px] text-suave">Sua postura de referência — a nota só fica em 100 quando você está igual a ela.</figcaption>
+              </figure>
+            )}
             <p className="mt-3 text-[12.5px] text-suave">
               {e?.calibrado
-                ? `Calibrado em ${new Date(e.calibrado.data).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${e.calibrado.quadril ? " (com quadril)" : ""}.`
-                : "Sem calibração: usando valores padrão. Calibre para mais precisão."}
+                ? `Referência tirada às ${new Date(e.calibrado.data).toLocaleTimeString("pt-BR", { timeStyle: "short" })}${e.calibrado.quadril ? " (com quadril)" : ""}. Ela vale só para esta sessão.`
+                : "A cada sessão o app tira uma foto de referência da sua postura correta antes de começar a medir."}
             </p>
           </Card>
 
@@ -186,8 +224,9 @@ export default function PosturaApp({ usuario }: { usuario: Usuario }) {
             <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-suave">
               <li>Clique em <b className="text-texto">Ligar câmera</b> e permita o acesso.</li>
               <li>Enquadre cabeça e ombros (o quadril é opcional).</li>
-              <li>Sente-se reto e clique em <b className="text-texto">Calibrar</b> — fique parado ~3 s.</li>
-              <li>Mais de 5 s fora de postura: aviso e bipe.</li>
+              <li>No teste, fique de <b className="text-texto">peito erguido, cabeça erguida e coluna reta</b>. O que estiver errado aparece em amarelo; ao chegar a 100% e segurar 2 s, a foto de referência é tirada.</li>
+              <li>Mais de 5 s fora de postura: aviso, bipe e <b className="text-texto">voz</b> dizendo o que ajeitar.</li>
+              <li>Clique em <b className="text-texto">Abrir mini player</b> e use o computador normalmente: o quadradinho fica por cima de tudo e continua monitorando. No Chrome ele também abre sozinho ao trocar de aba.</li>
             </ol>
           </Card>
           <div className="h-1 rounded-full" style={{ background: corGeral, boxShadow: `0 0 18px ${corGeral}`, opacity: pessoa ? 1 : 0.15 }} />
