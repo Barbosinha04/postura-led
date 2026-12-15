@@ -19,13 +19,6 @@ Tudo roda no seu navegador: **nenhuma imagem sai do seu computador.**
 ![Admin](https://img.shields.io/badge/admin-2FA_%2B_IP-ffd21f?style=flat-square)
 ![npm audit](https://img.shields.io/badge/npm_audit-0_vulnerabilidades-22ff88?style=flat-square)
 
-<br>
-
-<img src="docs/inicio-verde.png" alt="Página inicial: figura 3D de LED verde, postura correta" width="49%">
-<img src="docs/inicio-amarelo.png" alt="Página inicial: figura 3D curvada, LEDs amarelos" width="49%">
-
-<sub>A figura 3D segue o mouse — desça o cursor e ela se curva, mudando de verde para amarelo.</sub>
-
 </div>
 
 ---
@@ -39,12 +32,8 @@ Tudo roda no seu navegador: **nenhuma imagem sai do seu computador.**
 | 📏 **8 verificações** | Coluna, peito aberto (ombros curvados), pescoço alongado, cabeça sobre os ombros (profundidade 3D), ombros nivelados, cabeça reta, cabeça centralizada e distância da tela |
 | 🪟 **Mini player flutuante** | Um quadradinho sempre por cima das outras janelas (como o do YouTube) que continua monitorando e avisando — com voz — enquanto você usa outros apps |
 | 🎯 **Foto de referência por sessão** | Ao ligar a câmera o app faz um teste: confere peito, cabeça e coluna, mostra em amarelo o que está errado e só tira a foto de referência quando a postura chega a 100% |
-| 🔔 **Alerta gentil** | Mais de 5 s fora de postura → aviso na tela + bipe (no máximo a cada 8 s) |
+| 🔔 **Alerta gentil** | Mais de 5 s fora de postura → aviso na tela, bipe e voz dizendo o que ajeitar |
 | 📊 **Nota de 0 a 100** | Anel colorido, % do tempo em boa postura e tempo monitorado |
-
-<div align="center">
-<img src="docs/app.png" alt="Tela do app de postura" width="80%">
-</div>
 
 ## 🔐 Segurança
 
