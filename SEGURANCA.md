@@ -10,7 +10,8 @@ em três instâncias do mesmo banco: **A** = IP autorizado (o notebook), **B** =
 |---|---|---|---|
 | v1 (servidor Node simples, versão anterior) | 49 | **5** | 5 |
 | v2 (Next.js 16) — rodada com os testes novos | 61 | **1** (C14, crítica) | 2 |
-| **v2.1 (atual)** | **65** | **0** | 2 |
+| v2.1 | 65 | 0 | 2 |
+| **v2.2 (publicado no Fly.io)** | **65** + 3 de limites | **0** | 2 |
 
 ## Revisão de 15/12/2026
 
@@ -26,6 +27,32 @@ Código novo do lado do navegador revisado: o mini player (Document Picture-in-P
 `textContent`/CSSOM (sem `innerHTML` nem `<style>`, respeitando a CSP herdada); o relógio de segundo plano é um
 Web Worker `blob:` já permitido por `worker-src`; a foto de referência fica só na memória da aba (nunca é salva
 nem enviada); o filtro de console silencia só padrões fixos de avisos de terceiros. `npm audit`: 0 vulnerabilidades.
+
+## Revisão de produção — Fly.io (15/12/2026)
+
+Pentest local repetido com o código da publicação (67/67 sem falhas: 62 + 2 avisos aceitos na fase principal, 3/3 na de limites) e
+testes de caixa-preta contra `https://postura-led.fly.dev`:
+
+| Teste no site publicado | Resultado |
+|---|---|
+| `/admin` e `/api/admin` com `X-Forwarded-For`, `X-Real-IP`, `Fly-Client-IP`, `Forwarded` = 127.0.0.1 | 403 em todos |
+| Variações de caminho (`/ADMIN`, `/%61dmin`, `/x/../admin`, `//admin`, `/admin%2f`) | 403 em todas |
+| Limite de login por IP trocando o `X-Forwarded-For` a cada tentativa | 401 ×20, depois 429: o IP usado é o que o proxy do Fly acrescenta, não o forjado |
+| `PUT/DELETE/OPTIONS/TRACE/PATCH` · corpo de 40 KB · POST chunked · `Origin` de outro site | 405 · 413 · 411 · 403 |
+| `/.env`, `/.env.producao`, `/server.mjs`, `/data/postura.db`, `/.next/...`, travessia `/_next/static/../../` | 404 em todos |
+| HTTP → HTTPS · HSTS · CSP com nonce · `Permissions-Policy` | 301 · presentes |
+
+Ajustes feitos na imagem depois da inspeção por dentro do container:
+
+| Sev. | Problema | Correção |
+|---|---|---|
+| Média | Código do app pertencia ao usuário `node`, o mesmo que roda o servidor: uma execução remota de código poderia alterar o próprio site | Código e dependências do root, só leitura; graváveis apenas `.next/cache` e o volume `/data` (`700`) |
+| Média | Banco SQLite criado com permissão `644` | `process.umask(0o077)` no `server.mjs`: banco e WAL nascem `600` |
+| Baixa | Imagem levava as dependências de desenvolvimento (eslint, tsc…) e o cache do build | `npm prune --omit=dev` e `.next/cache` apagado no build |
+| Baixa | `npm ci` rodava scripts de instalação de terceiros; imagem base `node:24-slim` móvel | `npm ci --ignore-scripts`; base fixada em `node:24.24.0-slim` |
+| Info | Sem health check: um deploy quebrado derrubaria o site | Health check HTTP em `/login` com o `Host` certo |
+
+Chaves de produção só como segredos do Fly (nunca na imagem nem no git); volume cifrado com snapshots diários.
 
 ## Vulnerabilidades encontradas na v1 e como foram corrigidas
 
@@ -61,7 +88,8 @@ Argon2id (64 MiB, t=3, p=4) + pepper · AES-256-GCM com AAD por campo · índice
 ## Limites conhecidos
 
 - A restrição por IP é uma camada a mais, não autenticação: numa rede local, outro aparelho pode se passar pelo IP do notebook. Por isso o admin também exige senha e 2FA.
-- Os limites de tentativas ficam em memória (zeram ao reiniciar o servidor) — suficiente para um único processo.
+- Os limites de tentativas ficam em memória (zeram ao reiniciar o servidor) — suficiente para um único processo. No Fly.io a máquina dorme quando ociosa, o que também zera os contadores; o bloqueio de conta após 5 erros fica no banco e não é afetado.
+- No Fly.io o painel admin fica fechado (`ADMIN_IPS` vazio). Para abrir, use o seu IP público fixo; IP residencial dinâmico muda e pode ser reaproveitado por outra pessoa da mesma operadora (o admin continua exigindo senha + 2FA).
 
 ## Como repetir o pentest
 

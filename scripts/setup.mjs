@@ -1,6 +1,6 @@
 // Prepara o projeto:
 //  1. cria o .env com chaves aleatórias (ou só acrescenta as variáveis que faltarem — nunca troca chaves existentes);
-//  2. baixa o modelo de pose e confere o SHA-256 (o site não depende de CDN em tempo de execução);
+//  2. baixa o modelo de pose e confere o SHA-256 (scripts/baixar-modelo.mjs);
 //  3. copia o WASM do MediaPipe para public/mediapipe.
 import fs from "node:fs";
 import path from "node:path";
@@ -47,23 +47,7 @@ if (acrescentadas.length) {
 fs.mkdirSync(path.join(raiz, "data"), { recursive: true });
 
 // ---------- modelo de pose ----------
-const MODELO_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const MODELO_SHA256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a";
-const arqModelo = path.join(raiz, "public/models/pose_landmarker_lite.task");
-const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
-
-if (fs.existsSync(arqModelo) && sha(fs.readFileSync(arqModelo)) === MODELO_SHA256) {
-  console.log("Modelo de pose já presente e íntegro.");
-} else {
-  console.log("Baixando o modelo de pose…");
-  const r = await fetch(MODELO_URL);
-  if (!r.ok) throw new Error(`Falha ao baixar o modelo: HTTP ${r.status}`);
-  const buf = Buffer.from(await r.arrayBuffer());
-  if (sha(buf) !== MODELO_SHA256) throw new Error("O SHA-256 do modelo baixado não confere — download recusado.");
-  fs.mkdirSync(path.dirname(arqModelo), { recursive: true });
-  fs.writeFileSync(arqModelo, buf);
-  console.log("Modelo salvo em public/models (SHA-256 conferido).");
-}
+await import("./baixar-modelo.mjs");
 
 await import("./copiar-mediapipe.mjs");
 

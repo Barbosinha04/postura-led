@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+data
+legado
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+public/mediapipe
+public/models
+*.md

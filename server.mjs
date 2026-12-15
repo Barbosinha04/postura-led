@@ -9,13 +9,18 @@ import fs from "node:fs";
 import path from "node:path";
 import next from "next";
 
+// Arquivos criados pelo servidor (banco SQLite, WAL) só legíveis pelo próprio usuário.
+process.umask(0o077);
+
 const raiz = import.meta.dirname;
 const arqEnv = path.join(raiz, ".env");
-if (!fs.existsSync(arqEnv)) {
-  console.error("Arquivo .env não encontrado. Rode primeiro: npm run setup");
+if (fs.existsSync(arqEnv)) process.loadEnvFile(arqEnv); // variáveis já definidas no ambiente têm prioridade
+// Na nuvem (Fly.io etc.) não há .env: as chaves vêm como segredos no ambiente.
+const faltando = ["DATA_ENC_KEY", "BLIND_INDEX_KEY", "PASSWORD_PEPPER", "ALLOWED_HOSTS"].filter(v => !process.env[v]);
+if (faltando.length) {
+  console.error(`Faltam variáveis: ${faltando.join(", ")}. Rode primeiro: npm run setup (ou defina-as no ambiente).`);
   process.exit(1);
 }
-process.loadEnvFile(arqEnv); // variáveis já definidas no ambiente têm prioridade
 
 const producao = process.argv.includes("--producao");
 process.env.NODE_ENV ||= producao ? "production" : "development";

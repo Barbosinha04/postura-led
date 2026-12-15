@@ -1,0 +1,43 @@
+# Deploy: fly deploy   (guia completo no README, seção "Publicar na web")
+app = "postura-led"
+primary_region = "iad"   # Ashburn (EUA): a mais próxima do Brasil disponível
+
+[build]
+
+[env]
+  ALLOWED_HOSTS = "postura-led.fly.dev"
+  TRUST_PROXY = "true"     # o proxy do Fly acrescenta o IP real no fim do X-Forwarded-For
+  COOKIE_SECURE = "true"   # HTTPS: cookies Secure + HSTS
+  ADMIN_IPS = ""           # vazio = painel admin fechado na web; ponha seu IP público para liberar
+
+[[mounts]]
+  source = "postura_dados"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 100
+    hard_limit = 200
+
+  # Health check com o Host certo (o server.mjs recusa outros com 421).
+  # Um deploy que não sobe é revertido em vez de derrubar o site.
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/login"
+    [http_service.checks.headers]
+      Host = "postura-led.fly.dev"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

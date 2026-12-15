@@ -7,13 +7,15 @@
 Verde quando você está sentado certo. Amarelo quando sai da postura.
 Tudo roda no seu navegador: **nenhuma imagem sai do seu computador.**
 
+### ▶️ [Usar agora: postura-led.fly.dev](https://postura-led.fly.dev)
+
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-3D-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 
-![Pentest](https://img.shields.io/badge/pentest-64%2F64_sem_falhas-22ff88?style=flat-square)
+![Pentest](https://img.shields.io/badge/pentest-67%2F67_sem_falhas-22ff88?style=flat-square)
 ![Senhas](https://img.shields.io/badge/senhas-Argon2id-22ff88?style=flat-square)
 ![Dados](https://img.shields.io/badge/dados-AES--256--GCM-22ff88?style=flat-square)
 ![Admin](https://img.shields.io/badge/admin-2FA_%2B_IP-ffd21f?style=flat-square)
@@ -76,6 +78,25 @@ Para desenvolvimento: `npm run dev`.
 2. Escaneie o QR code com um app autenticador e digite o código de 6 dígitos.
 3. O painel `/admin` mostra os usuários e os eventos de segurança.
 
+## 🌐 Publicar na web (Fly.io)
+
+O app precisa de servidor Node contínuo e disco para o SQLite, então vai num container (`Dockerfile` + `fly.toml`) com volume persistente e HTTPS automático.
+
+```bash
+fly auth login
+fly launch --no-deploy --copy-config          # aceite o fly.toml; troque o nome do app se "postura-led" estiver em uso
+fly volumes create postura_dados --region iad --size 1
+fly secrets set DATA_ENC_KEY=$(openssl rand -hex 32) BLIND_INDEX_KEY=$(openssl rand -hex 32) \
+  PASSWORD_PEPPER=$(openssl rand -hex 32) ADMIN_SETUP_TOKEN=$(openssl rand -base64 18)
+fly deploy
+```
+
+- Se o build ficar parado em "Waiting for a Depot worker", rode `fly deploy --depot=false` (usa o builder Docker do Fly).
+- Se mudar o nome do app, atualize `ALLOWED_HOSTS` no `fly.toml` (ex.: `meu-app.fly.dev`).
+- **Guarde as chaves** (`fly secrets` não as mostra de novo): perdê-las = perder contas e dados cifrados. Uma cópia local num `.env.producao` fica fora do git e da imagem.
+- Painel admin fica fechado na web (`ADMIN_IPS` vazio). Para liberar, ponha seu IP público.
+- Domínio próprio depois: `fly certs add seudominio.com`, crie o registro DNS indicado e acrescente o domínio em `ALLOWED_HOSTS`.
+
 ## ⚙️ Configuração
 
 O `npm run setup` gera o `.env` (nunca versionado). Principais variáveis — modelo em [`.env.example`](.env.example):
@@ -117,5 +138,5 @@ Instruções completas (duas instâncias, banco de teste separado) em [`SEGURANC
 ---
 
 <div align="center">
-<sub>Feito para rodar no seu notebook. Sem rastreadores, sem anúncios, sem upload de vídeo.</sub>
+<sub>Roda no seu notebook ou na web. Sem rastreadores, sem anúncios, sem upload de vídeo.</sub>
 </div>
