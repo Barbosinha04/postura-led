@@ -763,7 +763,8 @@ export class MotorPostura {
 
     const oE = P[11], oD = P[12];
     const larg = dist(oE, oD);
-    const u = clamp(larg / 220, 0.55, 2.2) * (W / 960 > 0.6 ? 1 : 0.8);
+    // 0.7: deixa as fitas de LED mais finas/discretas sobre o vídeo.
+    const u = clamp(larg / 220, 0.55, 2.2) * (W / 960 > 0.6 ? 1 : 0.8) * 0.7;
     const mO = mid(oE, oD);
     const mOr = mid(P[7], P[8]);
     const pescoco = { x: lerp(mO.x, mOr.x, 0.4), y: lerp(mO.y, mOr.y, 0.4) };
